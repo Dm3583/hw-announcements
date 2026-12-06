@@ -3,6 +3,7 @@ import createHttpError from 'http-errors';
 import type { Request, Response } from 'express';
 import prisma from '../../prisma/client.ts';
 import { createTokens, verifyToken } from '../services/auth.ts';
+import logger from '../logger.ts';
 import type {
   RegisterBody,
   LoginBody,
@@ -46,6 +47,7 @@ export const register = async (
 
   const tokens = await createTokens(user.id);
 
+  logger.info({ userId: user.id }, 'User registered');
   res.status(201).json({ user, ...tokens });
 };
 
@@ -68,6 +70,7 @@ export const login = async (req: Request<{}, {}, LoginBody>, res: Response) => {
 
   const tokens = await createTokens(user.id);
 
+  logger.info({ userId: user.id }, 'User logged in');
   res.status(200).json({
     user: {
       id: user.id,

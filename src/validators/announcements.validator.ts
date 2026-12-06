@@ -9,10 +9,12 @@ export const ESort = {
 
 export type ESort = (typeof ESort)[keyof typeof ESort];
 
+const MAX_INT_32 = 2_147_483_647;
+
 export const AnnouncementParamsSchema = registry.register(
   'AnnouncementParams',
   z.object({
-    id: z.coerce.number().int().positive(),
+    id: z.coerce.number().int().positive().max(MAX_INT_32),
   }),
 );
 
@@ -21,17 +23,30 @@ export const CreateAnnouncementSchema = registry.register(
   z.object({
     title: z.string().trim().min(5).max(50),
     description: z.string().trim().min(10),
-    price: z.number().positive(),
+    price: z.coerce.number().positive(),
     category: z.enum(ECategory),
   }),
 );
 
 export const UpdateAnnouncementSchema = registry.register(
   'UpdateAnnouncement',
-  CreateAnnouncementSchema.partial().refine(
-    (data) => Object.keys(data).length > 0,
-    { error: 'At least one field must be provided' },
-  ),
+  CreateAnnouncementSchema.partial(),
+);
+
+const photoField = z.string().optional().openapi({
+  type: 'string',
+  format: 'binary',
+  description: 'Announcement photo (jpg, png, webp, max 5 MB)',
+});
+
+const CreateAnnouncementFormSchema = registry.register(
+  'CreateAnnouncementForm',
+  z.object({ ...CreateAnnouncementSchema.shape, photo: photoField }),
+);
+
+const UpdateAnnouncementFormSchema = registry.register(
+  'UpdateAnnouncementForm',
+  z.object({ ...UpdateAnnouncementSchema.shape, photo: photoField }),
 );
 
 export const GetAnnouncementsQuerySchema = registry.register(
@@ -50,7 +65,7 @@ export type GetAnnouncementsQuery = z.infer<typeof GetAnnouncementsQuerySchema>;
 
 registry.registerPath({
   method: 'get',
-  path: '/api/announcements',
+  path: '/announcements',
   tags: ['Announcements'],
   summary: 'Get announcements with pagination, search and sorting',
   request: {
@@ -64,7 +79,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/announcements/{id}',
+  path: '/announcements/{id}',
   tags: ['Announcements'],
   summary: 'Get announcement by ID',
   request: {
@@ -79,19 +94,22 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/announcements',
+  path: '/announcements',
   tags: ['Announcements'],
-  summary: 'Create announcement',
+  summary: 'Create announcement (optionally with a photo)',
   security: [{ bearerAuth: [] }],
   request: {
     body: {
+      required: true,
       content: {
+        'multipart/form-data': { schema: CreateAnnouncementFormSchema },
         'application/json': { schema: CreateAnnouncementSchema },
       },
     },
   },
   responses: {
     201: { description: 'Announcement created successfully' },
+    400: { description: 'Invalid file type or file too large' },
     401: { description: 'Unauthorized' },
     422: { description: 'Validation error' },
   },
@@ -99,20 +117,23 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/announcements/{id}',
+  path: '/announcements/{id}',
   tags: ['Announcements'],
-  summary: 'Partially update own announcement',
+  summary: 'Partially update own announcement (fields and/or photo)',
   security: [{ bearerAuth: [] }],
   request: {
     params: AnnouncementParamsSchema,
     body: {
+      required: true,
       content: {
+        'multipart/form-data': { schema: UpdateAnnouncementFormSchema },
         'application/json': { schema: UpdateAnnouncementSchema },
       },
     },
   },
   responses: {
     200: { description: 'Announcement updated successfully' },
+    400: { description: 'Invalid file type or file too large' },
     401: { description: 'Unauthorized' },
     403: { description: 'Access denied' },
     404: { description: 'Announcement not found' },
@@ -122,7 +143,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'delete',
-  path: '/api/announcements/{id}',
+  path: '/announcements/{id}',
   tags: ['Announcements'],
   summary: 'Delete own announcement',
   security: [{ bearerAuth: [] }],

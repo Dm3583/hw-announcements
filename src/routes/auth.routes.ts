@@ -9,8 +9,11 @@ import {
 import { validateBody } from "../middleware/validate.ts";
 import { RegisterSchema, LoginSchema, RefreshSchema } from "../validators/auth.validator.ts";
 import authenticate from '../middleware/authenticate.ts';
+import { strictLimiter } from "../utils/ratelimits.ts";
 
 const authRouter = Router();
+
+authRouter.use(strictLimiter)
 
 authRouter.post("/register", validateBody(RegisterSchema), register)
 

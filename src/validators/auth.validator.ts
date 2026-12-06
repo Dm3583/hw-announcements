@@ -32,7 +32,7 @@ export type RefreshBody = z.infer<typeof RefreshSchema>;
 
 registry.registerPath({
   method: 'post',
-  path: '/api/auth/register',
+  path: '/auth/register',
   tags: ['Auth'],
   summary: 'Register a new user',
   request: {
@@ -53,7 +53,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/auth/login',
+  path: '/auth/login',
   tags: ['Auth'],
   summary: 'Login user',
   request: {
@@ -72,7 +72,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/auth/refresh',
+  path: '/auth/refresh',
   tags: ['Auth'],
   summary: 'Refresh token pair',
   request: {
@@ -91,7 +91,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/auth/logout',
+  path: '/auth/logout',
   tags: ['Auth'],
   summary: 'Logout user',
   security: [{ bearerAuth: [] }],
@@ -103,7 +103,7 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/auth/me',
+  path: '/auth/me',
   tags: ['Auth'],
   security: [{ bearerAuth: [] }],
   summary: 'Get current user info',

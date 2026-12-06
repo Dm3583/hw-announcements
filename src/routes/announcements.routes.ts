@@ -11,6 +11,7 @@ import {
   validateParams,
   validateQuery,
 } from '../middleware/validate.ts';
+import { upload, cleanupUpload } from '../middleware/upload.ts';
 import authenticate from '../middleware/authenticate.ts';
 import {
   CreateAnnouncementSchema,
@@ -22,30 +23,34 @@ import {
 const announcementsRouter = express.Router();
 
 announcementsRouter.get(
-  '/announcements',
+  '/',
   validateQuery(GetAnnouncementsQuerySchema),
   getAnnouncements,
 );
 announcementsRouter.get(
-  '/announcements/:id',
+  '/:id',
   validateParams(AnnouncementParamsSchema),
   getAnnouncementById,
 );
 announcementsRouter.post(
-  '/announcements',
+  '/',
   authenticate,
+  cleanupUpload,
+  upload.single('photo'),
   validateBody(CreateAnnouncementSchema),
   createAnnouncement,
 );
 announcementsRouter.patch(
-  '/announcements/:id',
+  '/:id',
   authenticate,
+  cleanupUpload,
+  upload.single('photo'),
   validateParams(AnnouncementParamsSchema),
   validateBody(UpdateAnnouncementSchema),
   updateAnnouncement,
 );
 announcementsRouter.delete(
-  '/announcements/:id',
+  '/:id',
   authenticate,
   validateParams(AnnouncementParamsSchema),
   deleteAnnouncement,

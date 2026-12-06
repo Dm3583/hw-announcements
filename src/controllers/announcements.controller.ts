@@ -1,7 +1,8 @@
-import type { Prisma } from '../../generated/prisma/client.ts';
 import type { Request, Response } from 'express';
 import createHttpError from 'http-errors';
+import type { Prisma } from '../../generated/prisma/client.ts';
 import prisma from '../../prisma/client.ts';
+import logger from '../logger.ts';
 import {
   ESort,
   type AnnouncementParams,
@@ -9,13 +10,18 @@ import {
   type UpdateAnnouncementBody,
   type GetAnnouncementsQuery,
 } from '../validators/announcements.validator.ts';
+import { uploadPhoto } from '../utils/uploadPhoto.ts';
+import { deletePhoto } from '../utils/deletePhoto.ts';
 
 const PER_PAGE = 10;
 
-const includeAuthor = {
-  user: {
-    select: { id: true, username: true, email: true, name: true },
+const announcementResponse = {
+  include: {
+    user: {
+      select: { id: true, username: true, email: true, name: true },
+    },
   },
+  omit: { userId: true },
 } as const;
 
 const findOwnAnnouncement = async (id: number, req: Request) => {
@@ -56,7 +62,7 @@ export const getAnnouncements = async (
       orderBy: { createdAt: sort === ESort.oldest ? 'asc' : 'desc' },
       skip,
       take: PER_PAGE,
-      include: includeAuthor,
+      ...announcementResponse,
     }),
     prisma.announcement.count({ where }),
   ]);
@@ -77,7 +83,7 @@ export const getAnnouncementById = async (_req: Request, res: Response) => {
 
   const announcement = await prisma.announcement.findUnique({
     where: { id },
-    include: includeAuthor,
+    ...announcementResponse,
   });
 
   if (!announcement) {
@@ -91,6 +97,7 @@ export const createAnnouncement = async (
   req: Request<{}, {}, CreateAnnouncementBody>,
   res: Response,
 ) => {
+  const imageUrl = await uploadPhoto(req.file);
   const { title, description, price, category } = req.body;
 
   const announcement = await prisma.announcement.create({
@@ -100,9 +107,11 @@ export const createAnnouncement = async (
       price,
       category,
       userId: Number(req.user!.sub),
+      imageUrl,
     },
-    include: includeAuthor,
+    ...announcementResponse,
   });
+  logger.info({ announcementId: announcement.id }, 'Announcement created');
 
   res.status(201).json(announcement);
 };
@@ -113,15 +122,34 @@ export const updateAnnouncement = async (
 ) => {
   const { id } = res.locals.params as AnnouncementParams;
 
-  await findOwnAnnouncement(id, req);
+  if (Object.keys(req.body).length === 0 && !req.file) {
+    return res.status(422).json({
+      error: 'Validation failed',
+      details: ['At least one field or photo must be provided'],
+    });
+  }
 
+  const existing = await findOwnAnnouncement(id, req);
+
+  const imageUrl = await uploadPhoto(req.file);
   const { title, description, price, category } = req.body;
 
   const announcement = await prisma.announcement.update({
     where: { id },
-    data: { title, description, price, category },
-    include: includeAuthor,
+    data: {
+      title,
+      description,
+      price,
+      category,
+      ...(imageUrl && { imageUrl }),
+    },
+    ...announcementResponse,
   });
+
+  // The new photo is saved in the DB, so the old one can be removed from Cloudinary
+  if (imageUrl) {
+    await deletePhoto(existing.imageUrl);
+  }
 
   res.status(200).json(announcement);
 };
@@ -129,11 +157,13 @@ export const updateAnnouncement = async (
 export const deleteAnnouncement = async (req: Request, res: Response) => {
   const { id } = res.locals.params as AnnouncementParams;
 
-  await findOwnAnnouncement(id, req);
+  const announcement = await findOwnAnnouncement(id, req);
 
   await prisma.announcement.delete({
     where: { id },
   });
+
+  await deletePhoto(announcement.imageUrl);
 
   res.status(204).end();
 };
